@@ -591,6 +591,54 @@ html.theme-fade *::after {
 }
 
 /* ------------------------------------------------------------------ */
+/* Hero rings: concentric hairline circles centered on the tower.        */
+/* ------------------------------------------------------------------ */
+
+/* Distance between two rings: a share of the tower's size on wide screens, fixed in the compact version. */
+.hero-tower {
+  --ring-step: calc(var(--tower-fs) * 0.4);
+}
+
+.hero-tower--compact {
+  --ring-step: 58px;
+}
+
+/* A point at the middle of the stage: every ring is centered on it. */
+.hero-rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.hero-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--ring-step) * var(--k) * 2);
+  height: calc(var(--ring-step) * var(--k) * 2);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-text) var(--a, 10%), transparent);
+  border-radius: 9999px;
+  translate: -50% -50%;
+  /* Expands outwards from the tower: the inner rings first. */
+  animation: ring-in 1.8s cubic-bezier(0.19, 1, 0.22, 1) calc(0.2s + var(--k) * 0.1s) both;
+}
+
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Card: static, no outline and no hover effect (cards are not buttons) */
 /* ------------------------------------------------------------------ */
 
@@ -925,6 +973,10 @@ html.theme-fade *::after {
 
   .hero-char,
   .fade-up {
+    animation: none;
+  }
+
+  .hero-ring {
     animation: none;
   }
 

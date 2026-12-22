@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useI18n } from "../../i18n/context";
+import HeroRings from "./HeroRings";
 import TowerIllustration from "./TowerIllustration";
 import {
   COMPACT_EDGE_SLACK,
@@ -228,6 +229,7 @@ function Tower({ compact }: { compact: boolean }) {
         className="hero-tower__stage"
         style={compact ? undefined : ({ aspectRatio: STAGE_ASPECT, "--tower-bleed": `${STAGE_BLEED * 100}%` } as React.CSSProperties)}
       >
+        <HeroRings />
         <TowerIllustration className="hero-tower__svg" compact={compact} />
         <div ref={labelRef} className="hero-tower__label" data-on={shown} hidden={!present} aria-hidden="true">
           <span className="rounded-full bg-accent/10 px-3 py-1 text-[12px] leading-none tracking-[0.12em] text-accent uppercase">

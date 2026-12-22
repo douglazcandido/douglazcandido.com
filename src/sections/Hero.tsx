@@ -23,7 +23,7 @@ export default function Hero() {
   const nameRef = useRef<HTMLHeadingElement>(null);
 
   return (
-    <header id="inicio" className="screen px-page pt-[clamp(140px,32vh,320px)] pb-[clamp(48px,7vw,104px)]">
+    <header id="inicio" className="screen overflow-clip px-page pt-[clamp(140px,32vh,320px)] pb-[clamp(48px,7vw,104px)]">
       {/* Below 900px (index.css) this is a grid: the name in the first column, the tower in a second one. */}
       <div ref={titleRef} className="hero-stage relative will-change-transform">
         <h1

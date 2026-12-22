@@ -81,9 +81,31 @@ export interface TowerHandle {
 // Motion constants (the numbers to tweak when tuning the feel)
 // ---------------------------------------------------------------------------------------------
 
-/** One full turn of the tower every 50 seconds. */
-const TURN_SECONDS = 50;
-const BASE_SPEED = (Math.PI * 2) / TURN_SECONDS;
+/**
+ * Every disc turns on its own, like the gears of a train: neighbours go opposite ways, and the speed grows in
+ * order from the lowest disc (slowest) to the highest (fastest). Radians per second.
+ */
+const DISC_SPEED_MIN = 0.3;
+const DISC_SPEED_MAX = 1.2;
+const discSpeed = (i: number): number => DISC_SPEED_MIN + (DISC_SPEED_MAX - DISC_SPEED_MIN) * (i / (DISC_COUNT - 1));
+/** Direction of disc `i`: the same way it spins while it falls in (the entrance twist below slows down into it). */
+const discDirection = (i: number): number => (i % 2 === 0 ? -1 : 1);
+
+// Entrance (runs from the first frame): the column grows from the base to the top and, as its tip reaches the
+// height of a disc, that disc drops onto it, spinning, and meshes into place, the lowest first. The spin it falls
+// with slows down into its own steady turn.
+/** Seconds the column takes to grow from the base to the top. */
+const COLUMN_SECONDS = 1.7;
+/** A disc is released when the tip of the column is this far (tower units) below the disc's final height. */
+const RELEASE_LEAD = 0.4;
+/** How far above its place (tower units) a disc starts, and how long (s) its fall, fade-in and spin take. */
+const DROP_HEIGHT = 1.1;
+const FALL_SECONDS = 0.95;
+const FADE_SECONDS = 0.3;
+/** Extra angle (rad) a disc spins while falling: it is the headstart that eases to 0 as the disc lands. */
+const DISC_TWIST = Math.PI * 0.6;
+/** The entrance lasts at least this long (s); hover and taps come alive after it. */
+const INTRO_SECONDS = 2.8;
 /** How quickly an opening opens / closes (1/s). The result is also run through a smoothstep. */
 const OPEN_RATE = 6;
 /** Accent-colored glow that travels up the faces: seconds per sweep, half-width (tower units), strength 0..1. */
@@ -323,6 +345,11 @@ const VERTEX_PARS = /* glsl */ `
   attribute float aRim;
   attribute float aGlow;
   uniform float uOffsets[8];
+  uniform float uDrop[8];
+  uniform float uTwist[8];
+  uniform float uAppear[8];
+  uniform float uColumnTop;
+  varying float vAppear;
   uniform float uGlow[6];
   uniform float uPhase;
   uniform float uBandWidth;
@@ -331,11 +358,28 @@ const VERTEX_PARS = /* glsl */ `
   uniform float uShimmer;
   uniform float uGlowStrength;
   varying float vTint;
+
+  // Turns a point (or a normal) around the tower's axis.
+  vec3 rotY(vec3 v, float a) {
+    float c = cos(a), s = sin(a);
+    return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
+  }
+`;
+
+// The entrance twist has to turn the normals too, or the light would not follow the spinning disc.
+const NORMAL_MAIN = /* glsl */ `
+  objectNormal = rotY(objectNormal, uTwist[int(aDisc + 0.5)]);
 `;
 
 const VERTEX_MAIN = /* glsl */ `
+  int discIndex = int(aDisc + 0.5);
+
+  // Entrance: the disc spins and drops into place (the column, index 7, is cut off at the tip it has grown to).
+  transformed = rotY(transformed, uTwist[discIndex]);
   // The disc slides along the column.
-  transformed.y += uOffsets[int(aDisc + 0.5)];
+  transformed.y += uOffsets[discIndex] + uDrop[discIndex];
+  if (discIndex == 7) transformed.y = min(transformed.y, uColumnTop);
+  vAppear = uAppear[discIndex];
 
   // A soft band travelling from the bottom of the tower to the top...
   float bandY = mix(uYMin - uBandWidth, uYMax + uBandWidth, uPhase);
@@ -352,12 +396,14 @@ const FRAGMENT_PARS = /* glsl */ `
   uniform vec3 uTint;
   uniform float uAdditive;
   varying float vTint;
+  varying float vAppear;
 `;
 
 // Pale faces (light theme) are tinted towards the accent, keeping part of their own light and shade.
 // Dark faces would turn muddy that way, so there the accent is added on top as light: the shade
 // underneath stays and the glow stays clean.
 const FRAGMENT_MAIN = /* glsl */ `
+  diffuseColor.a *= vAppear;
   float lum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
   vec3 tinted = mix(outgoingLight, uTint * (0.45 + 0.9 * lum), vTint);
   vec3 lit = outgoingLight + uTint * vTint * 1.2;
@@ -369,6 +415,11 @@ const FRAGMENT_MAIN = /* glsl */ `
 // ---------------------------------------------------------------------------------------------
 
 const smoothstep = (x: number): number => x * x * (3 - 2 * x);
+const clamp01 = (x: number): number => Math.min(Math.max(x, 0), 1);
+const easeOutCubic = (x: number): number => 1 - (1 - x) ** 3;
+const easeInOutSine = (x: number): number => -(Math.cos(Math.PI * x) - 1) / 2;
+/** Ends at 1 after going a little past it: the disc sinks a hair too far and settles back (the "click" of fitting in). */
+const easeOutBack = (x: number): number => 1 + 2.3 * (x - 1) ** 3 + 1.3 * (x - 1) ** 2;
 
 /**
  * Lets the browser run other tasks (input, painting) before the next heavy step. `scheduler.yield()` where it
@@ -446,6 +497,10 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
 
   const uniforms: Record<string, IUniform> = {
     uOffsets: offsets,
+    uDrop: { value: new Float32Array(DISC_COUNT + 1) },
+    uTwist: { value: new Float32Array(DISC_COUNT + 1) },
+    uAppear: { value: new Float32Array(DISC_COUNT + 1) }, // everything starts invisible: the entrance fades it in
+    uColumnTop: { value: -TOWER_HEIGHT / 2 },
     uGlow: glow,
     uTint: { value: palette.tint.clone() },
     uAdditive: { value: 0 },
@@ -458,11 +513,12 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
   };
 
   // `vertexColors` carries the baked shade (the `color` attribute).
-  const faceMaterial = new MeshLambertMaterial({ color: palette.face, vertexColors: true });
+  const faceMaterial = new MeshLambertMaterial({ color: palette.face, vertexColors: true, transparent: true });
   faceMaterial.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_PARS}`)
+      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${NORMAL_MAIN}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT_PARS}`)
@@ -515,6 +571,10 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
   let hovered = -1;
   let labelGap = -1;
   let clock = 0;
+  const spinAngle = new Float32Array(DISC_COUNT); // each disc's steady turn, accumulated (rad)
+  const introTwist = new Float32Array(DISC_COUNT); // the extra angle of the fall, easing to 0
+  let introDone = false;
+  const releasedAt = new Float32Array(DISC_COUNT).fill(-1); // `clock` when each disc was released (-1 = not yet)
   let touchOpen = false; // the open opening was chosen by a tap, so the pointer logic leaves it alone
   let disposed = false;
   let lost = false;
@@ -547,9 +607,43 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
     setHover(hit ? volumes.indexOf(hit.object as Mesh) : -1);
   }
 
+  /** The entrance: grows the column, and releases, drops, spins and fades in each disc as the column reaches it. */
+  function stepIntro(): void {
+    if (introDone) return;
+    const columnTop = -TOWER_HEIGHT / 2 + TOWER_HEIGHT * easeInOutSine(clamp01(clock / COLUMN_SECONDS));
+    uniforms.uColumnTop.value = columnTop;
+    const drop = uniforms.uDrop.value as Float32Array;
+    const appear = uniforms.uAppear.value as Float32Array;
+    appear[DISC_COUNT] = clamp01(clock / FADE_SECONDS); // the column
+    let settled = columnTop >= TOWER_HEIGHT / 2;
+    for (let i = 0; i < DISC_COUNT; i++) {
+      if (releasedAt[i] < 0 && columnTop >= discCenterY(i) - RELEASE_LEAD) releasedAt[i] = clock;
+      if (releasedAt[i] < 0) {
+        drop[i] = DROP_HEIGHT;
+        appear[i] = 0;
+        settled = false;
+        continue;
+      }
+      const age = clock - releasedAt[i];
+      const u = clamp01(age / FALL_SECONDS);
+      drop[i] = DROP_HEIGHT * (1 - easeOutBack(u));
+      introTwist[i] = -discDirection(i) * DISC_TWIST * (1 - easeOutCubic(u));
+      appear[i] = smoothstep(clamp01(age / FADE_SECONDS));
+      if (u < 1) settled = false;
+    }
+    if (settled && clock >= INTRO_SECONDS) {
+      introDone = true;
+      drop.fill(0);
+      introTwist.fill(0);
+      appear.fill(1);
+      uniforms.uColumnTop.value = TOWER_HEIGHT; // past the top: no cut
+    }
+  }
+
   function step(dt: number): void {
     clock += dt;
-    if (interactive && !touchOpen) pickOpening();
+    if (introDone && interactive && !touchOpen) pickOpening();
+    stepIntro();
 
     // Openings ease towards their target; the smoothstep on top gives the ease-in/out.
     const openBlend = 1 - Math.exp(-OPEN_RATE * dt);
@@ -559,8 +653,12 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
       if (Math.abs(target - open[k]) < 0.0005) open[k] = target;
     }
 
-    // Constant, calm rotation: neither hovering nor tapping an opening stops it.
-    tower.rotation.y += BASE_SPEED * dt;
+    // Constant rotation of every disc at its own speed: neither hovering nor tapping an opening stops it.
+    const twist = uniforms.uTwist.value as Float32Array;
+    for (let i = 0; i < DISC_COUNT; i++) {
+      spinAngle[i] = (spinAngle[i] + discDirection(i) * discSpeed(i) * dt) % (Math.PI * 2);
+      twist[i] = spinAngle[i] + introTwist[i];
+    }
 
     // Discs above an opening move up, discs below it move down, each by half of the extra height.
     const half = ((OPEN_FACTOR - 1) * GAP_HEIGHT) / 2;
@@ -767,7 +865,7 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
     if (!tap || e.pointerId !== tap.id) return;
     const done = tap;
     tap = null;
-    if (done.moved || performance.now() - done.t > TAP_MS || !running) return;
+    if (done.moved || performance.now() - done.t > TAP_MS || !running || !introDone) return;
     const gap = bandAt(e.clientX, e.clientY);
     if (gap < 0 || gap === hovered) {
       // Outside the tower, or the same opening again: close.

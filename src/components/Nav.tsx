@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { HomeIcon } from "./icons";
 import ThemeToggle from "./ThemeToggle";
 import LanguageSwitcher from "./LanguageSwitcher";
+import PillGroup from "./PillGroup";
 import MenuPreferences from "./MenuPreferences";
 import { DARK_THEME_ENABLED } from "../config/theme";
 import { useActiveSection } from "../hooks/useActiveSection";
@@ -28,11 +29,31 @@ export default function Nav() {
   const [open, setOpen] = useState(false);
   const active = useActiveSection(sectionIds);
   const atTop = active === "inicio";
+  // The link just clicked: the pill heads straight for it while the page scrolls there, instead of hopping
+  // through every section on the way. Dropped on arrival, when the visitor takes over, or after a while.
+  const [goingTo, setGoingTo] = useState<string | null>(null);
+  const lit = goingTo !== null && active !== goingTo ? goingTo : active;
   const { t } = useI18n();
   const phone = useMediaQuery(PHONE_QUERY);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sections = sectionDefs.map((s) => ({ id: s.id, label: t.nav[s.key] }));
+
+  useEffect(() => {
+    if (goingTo === null) return;
+    const stop = () => setGoingTo(null);
+    // Arrived: let go right away. Otherwise, let go after a while in case the page never gets there.
+    const timer = window.setTimeout(stop, active === goingTo ? 0 : 4000);
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("keydown", stop);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [goingTo, active]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -103,14 +124,16 @@ export default function Nav() {
             : "border-transparent"
         }`}
       >
-        <nav className="flex items-center justify-end py-[18px] max-md:justify-between max-md:py-2">
+        {/* From lg up the bar is a grid of three: the name (once you leave the hero) on the left, the menu centered, the
+            language selector on the right. Below that the controls stay together on the right. */}
+        <nav className="flex items-center justify-end py-[11px] max-md:justify-between max-md:py-2 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           {/* The hero already shows the name at the top; it only joins the menu once you leave it. */}
           <a
             href="#inicio"
             aria-label={profile.name}
             aria-hidden={atTop ? "true" : undefined}
             tabIndex={atTop || (open && phone) ? -1 : 0}
-            className={`display relative shrink-0 text-[24px] leading-none font-bold tracking-[-0.045em] whitespace-nowrap max-md:py-[10px] before:absolute before:-inset-x-2 before:-inset-y-[18px] sm:text-[28px] ${
+            className={`display relative shrink-0 text-[24px] lg:justify-self-start leading-none font-bold tracking-[-0.045em] whitespace-nowrap max-md:py-[10px] before:absolute before:-inset-x-2 before:-inset-y-[18px] sm:text-[28px] ${
               atTop ? "pointer-events-none" : ""
             }`}
           >
@@ -136,51 +159,42 @@ export default function Nav() {
               </span>
             ))}
           </a>
-          <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-8">
-            <a
-              href="#inicio"
-              aria-label={t.nav.home}
-              title={t.nav.home}
-              aria-current={active === "inicio" ? "true" : undefined}
-              className={`relative inline-flex h-8 w-8 items-center justify-center transition-colors duration-300 before:absolute before:-inset-x-1 before:-inset-y-[18px] max-md:hidden ${
-                active === "inicio" ? "text-accent" : "text-neutral-500 hover:text-neutral-100"
-              }`}
-            >
-              <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
-              <span
-                aria-hidden="true"
-                className={`absolute inset-x-1 bottom-0 h-[2px] origin-left bg-accent transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] ${
-                  active === "inicio" ? "scale-x-100" : "scale-x-0"
-                }`}
-              />
-            </a>
-            <ul className="m-0 hidden list-none items-center gap-8 p-0 lg:flex">
-              {sections.map((s) => {
-                const isActive = active === s.id;
-                return (
-                  <li key={s.id}>
-                    <a
-                      href={`#${s.id}`}
-                      aria-current={isActive ? "true" : undefined}
-                      className={`group relative inline-flex items-baseline gap-2 py-1 text-[13px] leading-none font-medium tracking-[0.08em] uppercase transition-colors duration-300 before:absolute before:-inset-x-3 before:-inset-y-6 ${
-                        isActive ? "text-neutral-100" : "text-neutral-400 hover:text-neutral-100"
-                      }`}
-                    >
-                      {s.label}
-                      <span
-                        aria-hidden="true"
-                        className={`absolute inset-x-0 -bottom-1 h-[2px] origin-left bg-accent transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] ${
-                          isActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
-                        }`}
-                      />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-            <span aria-hidden="true" className="hidden h-3.5 w-px bg-divider lg:block" />
+          <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-3 lg:contents">
+            {/* Home and the sections: one capsule, with a pill that slides under the section in view. */}
+            {/* At 1280px and up the page margins differ by 30px (left is wider): the shift puts it in the middle of the screen. */}
+            <PillGroup activeKey={lit} className="max-md:hidden lg:col-start-2 min-[1280px]:-translate-x-[15px]">
+              <a
+                href="#inicio"
+                aria-label={t.nav.home}
+                title={t.nav.home}
+                aria-current={lit === "inicio" ? "true" : undefined}
+                data-pill-active={lit === "inicio"}
+                onClick={() => setGoingTo("inicio")}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none text-neutral-400 hover:bg-accent/10 hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:bg-transparent data-[under=true]:hover:text-on-accent`}
+              >
+                <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
+              </a>
+              <ul className="m-0 hidden list-none items-center gap-1 p-0 lg:contents">
+                {sections.map((s) => {
+                  const isActive = lit === s.id;
+                  return (
+                    <li key={s.id} className="flex">
+                      <a
+                        href={`#${s.id}`}
+                        aria-current={isActive ? "true" : undefined}
+                        data-pill-active={isActive}
+                        onClick={() => setGoingTo(s.id)}
+                        className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-300 motion-reduce:transition-none text-neutral-400 hover:bg-accent/10 hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:bg-transparent data-[under=true]:hover:text-on-accent`}
+                      >
+                        {s.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </PillGroup>
             {/* On phones language and theme live inside the full-screen menu (MenuPreferences). */}
-            <div className="contents max-md:hidden">
+            <div className="flex items-center gap-3 max-md:hidden lg:col-start-3 lg:justify-self-end">
               <LanguageSwitcher />
               {/* DARK-THEME-DISABLED: no toggle while the dark theme is off (src/config/theme.ts). */}
               {DARK_THEME_ENABLED && <ThemeToggle />}

@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FiChevronDown } from "react-icons/fi";
 import SpotlightCard from "./SpotlightCard";
 import { CertificationRows } from "./CertificationStrip";
 import { certifications } from "../data/certifications";
 import { profile } from "../data/profile";
 import { prefersReducedMotion } from "../hooks/useReducedMotion";
+import { usePillMotion } from "../hooks/usePillMotion";
 import { useI18n } from "../i18n/context";
 
 type TabId = "professional" | "academic" | "courses";
+/** Left to right, as the tabs are laid out: the direction of a switch comes from it. */
+const TAB_ORDER: readonly TabId[] = ["professional", "academic", "courses"];
 
 /** Topics shown before "See more": the rest stay in the DOM, folded away. */
 const PREVIEW = 2;
@@ -16,13 +19,13 @@ const EASE = "ease-[cubic-bezier(0.19,1,0.22,1)]";
 
 /** Tab switch (phones): timings in ms and the one easing curve shared by the indicator, the height and the entrance. */
 const SWAP_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const OUT_MS = 120; // the panel that leaves fades out
-const IN_MS = 240; // the panel that arrives fades in and rises
-const SLIDE_PX = 8;
-const STEP_MS = 40; // delay between one card and the next on arrival...
+const OUT_MS = 150; // the panel that leaves fades out...
+const IN_DELAY_MS = 70; // ...and the one that arrives starts before it is gone (they overlap)
+const IN_MS = 340; // the panel that arrives fades in and slides in
+const SLIDE_PX = 22; // sideways, from the side of the tab that was picked
+const STEP_MS = 45; // delay between one card and the next on arrival...
 const CASCADE_MAX = 4; // ...up to this many cards; the rest arrive with the last of them
 const SIZE_MS = 260; // height of the panel area
-const PILL_MS = 260; // the highlight sliding from one tab to the other
 
 type Swap = {
   /** The tab that is being left, and what its panel looked like at the instant of the switch. */
@@ -76,8 +79,6 @@ export default function CareerTabs() {
   const pending = useRef<Swap | null>(null);
   const running = useRef<Running[]>([]);
   const swapToken = useRef(0);
-  const pillPlaced = useRef(false);
-  const tabNow = useRef(tab);
 
   const tabs: { id: TabId; label: string }[] = [
     { id: "professional", label: c.professionalLabel },
@@ -88,36 +89,8 @@ export default function CareerTabs() {
   const tabId = (id: TabId) => `${uid}-tab-${id}`;
   const panelId = (id: TabId) => `${uid}-panel-${id}`;
 
-  /** Slides the highlight under the active tab (animated only for a tab change, not for the first paint or a resize). */
-  const placePill = useCallback((animate: boolean) => {
-    const list = tablistRef.current;
-    const pill = pillRef.current;
-    const btn = tabRefs.current[tabNow.current];
-    if (!list || !pill || !btn) return;
-    const lr = list.getBoundingClientRect();
-    const br = btn.getBoundingClientRect();
-    pill.style.transition =
-      animate && pillPlaced.current && !prefersReducedMotion()
-        ? `transform ${PILL_MS}ms ${SWAP_EASE}, width ${PILL_MS}ms ${SWAP_EASE}`
-        : "none";
-    pill.style.width = `${br.width}px`;
-    pill.style.height = `${br.height}px`;
-    pill.style.transform = `translate(${br.left - lr.left - list.clientLeft}px, ${br.top - lr.top - list.clientTop}px)`;
-    pillPlaced.current = true;
-  }, []);
-
-  useLayoutEffect(() => {
-    tabNow.current = tab;
-    placePill(true);
-  }, [tab, tabs.length, placePill]);
-
-  useEffect(() => {
-    const list = tablistRef.current;
-    if (!list || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => placePill(false));
-    ro.observe(list);
-    return () => ro.disconnect();
-  }, [placePill]);
+  // The highlight: one pill that runs to the active tab (usePillMotion).
+  usePillMotion(tablistRef, pillRef, tab);
 
   const stopAnims = (match: (r: Running) => boolean) => {
     running.current = running.current.filter((r) => {
@@ -149,6 +122,9 @@ export default function CareerTabs() {
     const style = getComputedStyle(to);
     const toHeight = to.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
 
+    // Which way the tabs are being crossed: the panel that leaves goes off that way, the new one comes in from it.
+    const dir = TAB_ORDER.indexOf(tab) > TAB_ORDER.indexOf(swap.from) ? 1 : -1;
+
     const started: Running[] = [];
     const add = (el: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions, panel: TabId | null, kind: Running["kind"]) => {
       const anim = el.animate(keyframes, { fill: "both", ...options });
@@ -159,19 +135,19 @@ export default function CareerTabs() {
       from,
       [
         { opacity: swap.opacity, transform: swap.transform },
-        { opacity: 0, transform: swap.transform },
+        { opacity: 0, transform: `translateX(${-dir * SLIDE_PX * 0.6}px)` },
       ],
-      { duration: OUT_MS, easing: "ease-out" },
+      { duration: OUT_MS, easing: "cubic-bezier(0.4, 0, 1, 1)" },
       swap.from,
       "panel",
     );
     add(
       to,
       [
-        { opacity: 0, transform: `translateY(${SLIDE_PX}px)` },
-        { opacity: 1, transform: "translateY(0)" },
+        { opacity: 0, transform: `translateX(${dir * SLIDE_PX}px)` },
+        { opacity: 1, transform: "translateX(0)" },
       ],
-      { duration: IN_MS, delay: OUT_MS, easing: SWAP_EASE },
+      { duration: IN_MS, delay: IN_DELAY_MS, easing: SWAP_EASE },
       tab,
       "panel",
     );
@@ -179,7 +155,7 @@ export default function CareerTabs() {
       add(
         card,
         [{ opacity: 0 }, { opacity: 1 }],
-        { duration: IN_MS, delay: OUT_MS + Math.min(i, CASCADE_MAX - 1) * STEP_MS, easing: SWAP_EASE },
+        { duration: IN_MS, delay: IN_DELAY_MS + Math.min(i, CASCADE_MAX - 1) * STEP_MS, easing: SWAP_EASE },
         tab,
         "card",
       );
@@ -282,8 +258,8 @@ export default function CareerTabs() {
         onKeyDown={onKeyDown}
         className="relative flex gap-1 rounded-full border border-divider bg-surface p-1"
       >
-        {/* The highlight: one pill that slides under the active tab (placed and sized in placePill). */}
-        <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 rounded-full bg-accent" />
+        {/* The highlight: one pill that runs to the active tab (placed by usePillMotion). */}
+        <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 rounded-full bg-accent opacity-0 transition-opacity duration-200" />
         {tabs.map((x) => {
           const active = tab === x.id;
           return (
@@ -297,11 +273,10 @@ export default function CareerTabs() {
               id={tabId(x.id)}
               aria-selected={active}
               aria-controls={panelId(x.id)}
+              data-pill-active={active}
               tabIndex={active ? 0 : -1}
               onClick={() => select(x.id)}
-              className={`relative min-h-11 min-w-0 flex-1 cursor-pointer rounded-full px-2 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 motion-reduce:transition-none ${
-                active ? "text-on-accent" : "text-neutral-400"
-              }`}
+              className={`relative min-h-11 min-w-0 flex-1 cursor-pointer rounded-full px-2 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 motion-reduce:transition-none text-neutral-400 data-[under=true]:text-on-accent`}
             >
               {x.label}
             </button>

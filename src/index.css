@@ -404,13 +404,14 @@ html.theme-fade *::after {
 
 .hero-tower__stage > canvas {
   opacity: 0;
-  transition: opacity 0.9s ease;
+  transition: opacity 0.3s ease;
 }
 
-.hero-tower[data-live="true"] .hero-tower__svg {
+/* While the 3D scene is on its way (and once it is live) the illustration stays out of sight: the scene builds
+   the tower itself, from the first frame (tower3d.ts). It only shows when 3D is not going to run or has failed. */
+.hero-tower[data-3d="true"] .hero-tower__svg {
   animation: none;
   opacity: 0;
-  transition: opacity 0.9s ease;
 }
 
 .hero-tower[data-live="true"] .hero-tower__stage > canvas {
@@ -586,6 +587,84 @@ html.theme-fade *::after {
       var(--page-pad) * -1,
       min((var(--cell) - var(--tw)) / 2, var(--cell) - var(--tw) - max(0px, var(--gap) - var(--tw) * var(--inset)))
     );
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero rings: concentric hairline circles centered on the tower.        */
+/* ------------------------------------------------------------------ */
+
+/* Distance between two rings: a share of the tower's size on wide screens, fixed in the compact version. */
+.hero-tower {
+  --ring-step: calc(var(--tower-fs) * 0.4);
+}
+
+.hero-tower--compact {
+  --ring-step: 58px;
+}
+
+/* A point at the middle of the stage: every ring is centered on it. */
+.hero-rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.hero-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--ring-step) * var(--k) * 2);
+  height: calc(var(--ring-step) * var(--k) * 2);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-text) var(--a, 10%), transparent);
+  border-radius: 9999px;
+  translate: -50% -50%;
+  /* Expands outwards from the tower: the inner rings first. */
+  animation: ring-in 1.8s cubic-bezier(0.19, 1, 0.22, 1) calc(0.2s + var(--k) * 0.1s) both;
+}
+
+/* Rings of a section (SectionRings.tsx): the box is bigger than the section (so the circles spill over its
+   neighbours) and centered on the left edge of the page, which cuts them in half. Each ring is a share of the box. */
+.section-rings {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: -10;
+  height: clamp(520px, 125%, 1150px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.section-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% * var(--k) / var(--n));
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-text) var(--a, 10%), transparent);
+  border-radius: 9999px;
+  translate: -50% -50%;
+  animation: ring-in 1.8s cubic-bezier(0.19, 1, 0.22, 1) calc(0.1s + var(--k) * 0.1s) both paused;
+}
+
+.section-rings.rings-in .section-ring {
+  animation-play-state: running;
+}
+
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
   }
 }
 
@@ -924,6 +1003,11 @@ html.theme-fade *::after {
 
   .hero-char,
   .fade-up {
+    animation: none;
+  }
+
+  .hero-ring,
+  .section-ring {
     animation: none;
   }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FaGithub } from "react-icons/fa";
 import { FiArrowRight, FiArrowUpRight, FiLock } from "react-icons/fi";
 import Section from "../components/Section";
+import SectionRings from "../components/SectionRings";
 import { useI18n } from "../i18n/context";
 
 interface Project {
@@ -128,7 +129,7 @@ export default function ProjectsList({ id }: { id?: string }) {
   };
 
   return (
-    <Section id={id} title={t.projects.title}>
+    <Section id={id} title={t.projects.title} bleed={<SectionRings />}>
       <div className="grid grid-cols-1 gap-x-[clamp(32px,5vw,88px)] lg:grid-cols-12">
         <ul
           className="m-0 list-none border-t border-divider p-0 lg:col-span-5 lg:self-start"

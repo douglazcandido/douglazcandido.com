@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { HomeIcon } from "./icons";
 import ThemeToggle from "./ThemeToggle";
 import LanguageSwitcher from "./LanguageSwitcher";
+import PillGroup from "./PillGroup";
 import MenuPreferences from "./MenuPreferences";
 import { DARK_THEME_ENABLED } from "../config/theme";
 import { useActiveSection } from "../hooks/useActiveSection";
@@ -103,7 +104,7 @@ export default function Nav() {
             : "border-transparent"
         }`}
       >
-        <nav className="flex items-center justify-end py-[18px] max-md:justify-between max-md:py-2">
+        <nav className="flex items-center justify-end py-[11px] max-md:justify-between max-md:py-2">
           {/* The hero already shows the name at the top; it only joins the menu once you leave it. */}
           <a
             href="#inicio"
@@ -136,49 +137,41 @@ export default function Nav() {
               </span>
             ))}
           </a>
-          <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-8">
-            <a
-              href="#inicio"
-              aria-label={t.nav.home}
-              title={t.nav.home}
-              aria-current={active === "inicio" ? "true" : undefined}
-              className={`relative inline-flex h-8 w-8 items-center justify-center transition-colors duration-300 before:absolute before:-inset-x-1 before:-inset-y-[18px] max-md:hidden ${
-                active === "inicio" ? "text-accent" : "text-neutral-500 hover:text-neutral-100"
-              }`}
-            >
-              <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
-              <span
-                aria-hidden="true"
-                className={`absolute inset-x-1 bottom-0 h-[2px] origin-left bg-accent transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] ${
-                  active === "inicio" ? "scale-x-100" : "scale-x-0"
+          <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-3">
+            {/* Home and the sections: one capsule, with a pill that slides under the section in view. */}
+            <PillGroup activeKey={active} className="max-md:hidden">
+              <a
+                href="#inicio"
+                aria-label={t.nav.home}
+                title={t.nav.home}
+                aria-current={active === "inicio" ? "true" : undefined}
+                data-pill-active={active === "inicio"}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none ${
+                  active === "inicio" ? "text-on-accent" : "text-neutral-400 hover:text-neutral-100"
                 }`}
-              />
-            </a>
-            <ul className="m-0 hidden list-none items-center gap-8 p-0 lg:flex">
-              {sections.map((s) => {
-                const isActive = active === s.id;
-                return (
-                  <li key={s.id}>
-                    <a
-                      href={`#${s.id}`}
-                      aria-current={isActive ? "true" : undefined}
-                      className={`group relative inline-flex items-baseline gap-2 py-1 text-[13px] leading-none font-medium tracking-[0.08em] uppercase transition-colors duration-300 before:absolute before:-inset-x-3 before:-inset-y-6 ${
-                        isActive ? "text-neutral-100" : "text-neutral-400 hover:text-neutral-100"
-                      }`}
-                    >
-                      {s.label}
-                      <span
-                        aria-hidden="true"
-                        className={`absolute inset-x-0 -bottom-1 h-[2px] origin-left bg-accent transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] ${
-                          isActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+              >
+                <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
+              </a>
+              <ul className="m-0 hidden list-none items-center gap-1 p-0 lg:contents">
+                {sections.map((s) => {
+                  const isActive = active === s.id;
+                  return (
+                    <li key={s.id} className="flex">
+                      <a
+                        href={`#${s.id}`}
+                        aria-current={isActive ? "true" : undefined}
+                        data-pill-active={isActive}
+                        className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-300 motion-reduce:transition-none ${
+                          isActive ? "text-on-accent" : "text-neutral-400 hover:text-neutral-100"
                         }`}
-                      />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-            <span aria-hidden="true" className="hidden h-3.5 w-px bg-divider lg:block" />
+                      >
+                        {s.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </PillGroup>
             {/* On phones language and theme live inside the full-screen menu (MenuPreferences). */}
             <div className="contents max-md:hidden">
               <LanguageSwitcher />

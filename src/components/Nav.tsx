@@ -29,11 +29,31 @@ export default function Nav() {
   const [open, setOpen] = useState(false);
   const active = useActiveSection(sectionIds);
   const atTop = active === "inicio";
+  // The link just clicked: the pill heads straight for it while the page scrolls there, instead of hopping
+  // through every section on the way. Dropped on arrival, when the visitor takes over, or after a while.
+  const [goingTo, setGoingTo] = useState<string | null>(null);
+  const lit = goingTo !== null && active !== goingTo ? goingTo : active;
   const { t } = useI18n();
   const phone = useMediaQuery(PHONE_QUERY);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sections = sectionDefs.map((s) => ({ id: s.id, label: t.nav[s.key] }));
+
+  useEffect(() => {
+    if (goingTo === null) return;
+    const stop = () => setGoingTo(null);
+    // Arrived: let go right away. Otherwise, let go after a while in case the page never gets there.
+    const timer = window.setTimeout(stop, active === goingTo ? 0 : 4000);
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("keydown", stop);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [goingTo, active]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -139,28 +159,30 @@ export default function Nav() {
           </a>
           <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-3">
             {/* Home and the sections: one capsule, with a pill that slides under the section in view. */}
-            <PillGroup activeKey={active} className="max-md:hidden">
+            <PillGroup activeKey={lit} className="max-md:hidden">
               <a
                 href="#inicio"
                 aria-label={t.nav.home}
                 title={t.nav.home}
-                aria-current={active === "inicio" ? "true" : undefined}
-                data-pill-active={active === "inicio"}
+                aria-current={lit === "inicio" ? "true" : undefined}
+                data-pill-active={lit === "inicio"}
+                onClick={() => setGoingTo("inicio")}
                 className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${
-                  active === "inicio" ? "text-on-accent delay-150" : "text-neutral-400 hover:text-neutral-100"
+                  lit === "inicio" ? "text-on-accent delay-150" : "text-neutral-400 hover:text-neutral-100"
                 }`}
               >
                 <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
               </a>
               <ul className="m-0 hidden list-none items-center gap-1 p-0 lg:contents">
                 {sections.map((s) => {
-                  const isActive = active === s.id;
+                  const isActive = lit === s.id;
                   return (
                     <li key={s.id} className="flex">
                       <a
                         href={`#${s.id}`}
                         aria-current={isActive ? "true" : undefined}
                         data-pill-active={isActive}
+                        onClick={() => setGoingTo(s.id)}
                         className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-200 motion-reduce:transition-none ${
                           isActive ? "text-on-accent delay-150" : "text-neutral-400 hover:text-neutral-100"
                         }`}

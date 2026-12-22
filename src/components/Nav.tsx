@@ -146,8 +146,8 @@ export default function Nav() {
                 title={t.nav.home}
                 aria-current={active === "inicio" ? "true" : undefined}
                 data-pill-active={active === "inicio"}
-                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none ${
-                  active === "inicio" ? "text-on-accent" : "text-neutral-400 hover:text-neutral-100"
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${
+                  active === "inicio" ? "text-on-accent delay-150" : "text-neutral-400 hover:text-neutral-100"
                 }`}
               >
                 <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
@@ -161,8 +161,8 @@ export default function Nav() {
                         href={`#${s.id}`}
                         aria-current={isActive ? "true" : undefined}
                         data-pill-active={isActive}
-                        className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-300 motion-reduce:transition-none ${
-                          isActive ? "text-on-accent" : "text-neutral-400 hover:text-neutral-100"
+                        className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-200 motion-reduce:transition-none ${
+                          isActive ? "text-on-accent delay-150" : "text-neutral-400 hover:text-neutral-100"
                         }`}
                       >
                         {s.label}

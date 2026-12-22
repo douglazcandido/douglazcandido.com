@@ -19,8 +19,8 @@ export default function LanguageSwitcher() {
             aria-pressed={isActive}
             data-pill-active={isActive}
             onClick={() => setLang(code)}
-            className={`relative inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-3 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 motion-reduce:transition-none ${
-              isActive ? "text-on-accent" : "text-neutral-400 hover:text-neutral-100"
+            className={`relative inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-3 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-200 motion-reduce:transition-none ${
+              isActive ? "text-on-accent delay-150" : "text-neutral-400 hover:text-neutral-100"
             }`}
           >
             {LANG_META[code].label}

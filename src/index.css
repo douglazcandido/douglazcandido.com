@@ -404,13 +404,14 @@ html.theme-fade *::after {
 
 .hero-tower__stage > canvas {
   opacity: 0;
-  transition: opacity 0.9s ease;
+  transition: opacity 0.3s ease;
 }
 
-.hero-tower[data-live="true"] .hero-tower__svg {
+/* While the 3D scene is on its way (and once it is live) the illustration stays out of sight: the scene builds
+   the tower itself, from the first frame (tower3d.ts). It only shows when 3D is not going to run or has failed. */
+.hero-tower[data-3d="true"] .hero-tower__svg {
   animation: none;
   opacity: 0;
-  transition: opacity 0.9s ease;
 }
 
 .hero-tower[data-live="true"] .hero-tower__stage > canvas {

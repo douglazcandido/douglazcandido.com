@@ -141,7 +141,11 @@ function Tower({ compact }: { compact: boolean }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
 
+  // The 3D scene plays its own entrance, so when it is going to run the illustration is not shown at all (it would
+  // look flat next to it). It is the fallback: shown when 3D is not going to run, or when it fails or is lost.
+  const can3d = !reducedMotion && "WebGL2RenderingContext" in window && (!compact || canRunCompact3d());
   const [live, setLive] = useState(false);
+  const [failed, setFailed] = useState(false);
   // `gap` keeps the last hovered opening so the label text stays while it fades out.
   const [hover, setHover] = useState<{ gap: number; on: boolean }>({ gap: 0, on: false });
   // The label only holds text (and is only in the layout) while an opening is hovered, plus the
@@ -172,8 +176,7 @@ function Tower({ compact }: { compact: boolean }) {
   useEffect(() => {
     const stage = stageRef.current;
     const hero = rootRef.current?.closest("header");
-    if (!stage || !hero || reducedMotion || !("WebGL2RenderingContext" in window)) return;
-    if (compact && !canRunCompact3d()) return;
+    if (!stage || !hero || !can3d) return;
 
     const abort = new AbortController();
     let dispose: (() => void) | undefined;
@@ -193,7 +196,10 @@ function Tower({ compact }: { compact: boolean }) {
             label: labelRef.current,
             onHover: handleHover,
             onReady: () => setLive(true),
-            onLost: () => setLive(false),
+            onLost: () => {
+              setLive(false);
+              setFailed(true);
+            },
             signal: abort.signal,
             compact,
           });
@@ -201,7 +207,8 @@ function Tower({ compact }: { compact: boolean }) {
           if (abort.signal.aborted) handle.dispose();
         })
         .catch(() => {
-          // WebGL unavailable or the chunk failed to load: the illustration simply stays.
+          // WebGL unavailable or the chunk failed to load: the illustration takes over.
+          if (!abort.signal.aborted) setFailed(true);
         });
     });
 
@@ -212,10 +219,10 @@ function Tower({ compact }: { compact: boolean }) {
       setLive(false);
       handleHover(null);
     };
-  }, [reducedMotion, handleHover, compact]);
+  }, [can3d, handleHover, compact]);
 
   return (
-    <div ref={rootRef} className={compact ? "hero-tower hero-tower--compact" : "hero-tower"} data-live={live} aria-hidden="true">
+    <div ref={rootRef} className={compact ? "hero-tower hero-tower--compact" : "hero-tower"} data-live={live} data-3d={can3d && !failed} aria-hidden="true">
       <div
         ref={stageRef}
         className="hero-tower__stage"

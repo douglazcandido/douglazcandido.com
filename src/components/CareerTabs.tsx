@@ -89,7 +89,7 @@ export default function CareerTabs() {
   const tabId = (id: TabId) => `${uid}-tab-${id}`;
   const panelId = (id: TabId) => `${uid}-panel-${id}`;
 
-  // The highlight: one pill that stretches and settles under the active tab (usePillMotion).
+  // The highlight: one pill that runs to the active tab (usePillMotion).
   usePillMotion(tablistRef, pillRef, tab);
 
   const stopAnims = (match: (r: Running) => boolean) => {
@@ -258,7 +258,7 @@ export default function CareerTabs() {
         onKeyDown={onKeyDown}
         className="relative flex gap-1 rounded-full border border-divider bg-surface p-1"
       >
-        {/* The highlight: one pill that stretches and settles under the active tab (placed by usePillMotion). */}
+        {/* The highlight: one pill that runs to the active tab (placed by usePillMotion). */}
         <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 rounded-full bg-accent opacity-0 transition-opacity duration-200" />
         {tabs.map((x) => {
           const active = tab === x.id;

@@ -2,17 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 import { prefersReducedMotion } from "./useReducedMotion";
 
 /**
- * Movement of a highlight pill under the lit item of a row (menu, language, career tabs). It stretches towards the
- * new item (the edge that leads gets there first, the one that trails catches up), then settles. A move takes
- * longer the farther it goes, within these limits (ms).
+ * Movement of a highlight pill under the lit item of a row (menu, language, career tabs): the pill runs from one
+ * item to the other, keeping its shape (it only grows or shrinks to the width of the item it is heading for), picking
+ * up speed at once and slowing down as it arrives. A move takes longer the farther it goes, within these limits (ms).
  */
-const MIN_MS = 320;
-const MAX_MS = 520;
-const MS_PER_PX = 0.2;
-/** Where in the move the pill is at its longest (the leading edge has arrived, the trailing one is on its way). */
-const STRETCH_AT = 0.42;
-const EASE_OUT = "cubic-bezier(0.3, 0, 0.2, 1)";
-const EASE_SETTLE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const MIN_MS = 300;
+const MAX_MS = 480;
+const MS_PER_PX = 0.15;
+const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 /**
  * Keeps `pill` (an absolutely positioned element at the top left of `list`) under the item of `list` that carries
@@ -64,15 +61,12 @@ export function usePillMotion(listRef: RefObject<HTMLElement | null>, pillRef: R
       const distance = Math.abs(x - fromX) + Math.abs(ir.width - fromW);
       if (!animate || !wasShown || distance < 1 || prefersReducedMotion()) return;
 
-      const left = Math.min(fromX, x);
-      const right = Math.max(fromX + fromW, x + ir.width);
       move.current = pill.animate(
         [
-          { transform: `translate(${fromX}px, ${y}px)`, width: `${fromW}px`, easing: EASE_OUT },
-          { offset: STRETCH_AT, transform: `translate(${left}px, ${y}px)`, width: `${right - left}px`, easing: EASE_SETTLE },
+          { transform: `translate(${fromX}px, ${y}px)`, width: `${fromW}px` },
           { transform: `translate(${x}px, ${y}px)`, width: `${ir.width}px` },
         ],
-        { duration: Math.round(Math.min(MAX_MS, MIN_MS + distance * MS_PER_PX)) },
+        { duration: Math.round(Math.min(MAX_MS, MIN_MS + distance * MS_PER_PX)), easing: EASE },
       );
     },
     [listRef, pillRef],

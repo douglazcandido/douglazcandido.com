@@ -124,14 +124,16 @@ export default function Nav() {
             : "border-transparent"
         }`}
       >
-        <nav className="flex items-center justify-end py-[11px] max-md:justify-between max-md:py-2">
+        {/* From lg up the bar is a grid of three: the name (once you leave the hero) on the left, the menu centered, the
+            language selector on the right. Below that the controls stay together on the right. */}
+        <nav className="flex items-center justify-end py-[11px] max-md:justify-between max-md:py-2 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           {/* The hero already shows the name at the top; it only joins the menu once you leave it. */}
           <a
             href="#inicio"
             aria-label={profile.name}
             aria-hidden={atTop ? "true" : undefined}
             tabIndex={atTop || (open && phone) ? -1 : 0}
-            className={`display relative shrink-0 text-[24px] leading-none font-bold tracking-[-0.045em] whitespace-nowrap max-md:py-[10px] before:absolute before:-inset-x-2 before:-inset-y-[18px] sm:text-[28px] ${
+            className={`display relative shrink-0 text-[24px] lg:justify-self-start leading-none font-bold tracking-[-0.045em] whitespace-nowrap max-md:py-[10px] before:absolute before:-inset-x-2 before:-inset-y-[18px] sm:text-[28px] ${
               atTop ? "pointer-events-none" : ""
             }`}
           >
@@ -157,9 +159,10 @@ export default function Nav() {
               </span>
             ))}
           </a>
-          <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-3">
+          <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-3 lg:contents">
             {/* Home and the sections: one capsule, with a pill that slides under the section in view. */}
-            <PillGroup activeKey={lit} className="max-md:hidden">
+            {/* At 1280px and up the page margins differ by 30px (left is wider): the shift puts it in the middle of the screen. */}
+            <PillGroup activeKey={lit} className="max-md:hidden lg:col-start-2 min-[1280px]:-translate-x-[15px]">
               <a
                 href="#inicio"
                 aria-label={t.nav.home}
@@ -195,7 +198,7 @@ export default function Nav() {
               </ul>
             </PillGroup>
             {/* On phones language and theme live inside the full-screen menu (MenuPreferences). */}
-            <div className="contents max-md:hidden">
+            <div className="flex items-center gap-3 max-md:hidden lg:col-start-3 lg:justify-self-end">
               <LanguageSwitcher />
               {/* DARK-THEME-DISABLED: no toggle while the dark theme is off (src/config/theme.ts). */}
               {DARK_THEME_ENABLED && <ThemeToggle />}

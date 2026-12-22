@@ -36,9 +36,7 @@ export default function MenuPreferences({ interactive }: { interactive: boolean 
                 data-pill-active={isActive}
                 tabIndex={tab}
                 onClick={() => setLang(code)}
-                className={`relative inline-flex min-h-11 min-w-12 items-center justify-center rounded-full px-3 text-[14px] leading-none font-medium tracking-[0.01em] transition-colors duration-200 ${
-                  isActive ? "text-on-accent delay-150" : "text-neutral-400"
-                }`}
+                className={`relative inline-flex min-h-11 min-w-12 items-center justify-center rounded-full px-3 text-[14px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 text-neutral-400 data-[under=true]:text-on-accent`}
               >
                 {LANG_META[code].label}
               </button>

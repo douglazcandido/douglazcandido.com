@@ -14,7 +14,7 @@ interface PillGroupProps {
 /**
  * A capsule (rounded border, surface background) holding a row of items, with one accent pill that moves under the
  * lit one (see usePillMotion). The items are plain links or buttons inside it; the lit one carries
- * `data-pill-active="true"` and puts its own text color on top of the pill. Used by the menu and the language
+ * `data-pill-active="true"`, and styles its on-accent text with `data-[under=true]:` (see usePillMotion). Used by the menu and the language
  * selectors; the career tabs have the same look with their own markup.
  */
 export default function PillGroup({ activeKey, className = "", children, role, "aria-label": ariaLabel, "aria-labelledby": labelledBy }: PillGroupProps) {

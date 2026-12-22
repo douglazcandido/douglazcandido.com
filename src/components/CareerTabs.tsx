@@ -276,9 +276,7 @@ export default function CareerTabs() {
               data-pill-active={active}
               tabIndex={active ? 0 : -1}
               onClick={() => select(x.id)}
-              className={`relative min-h-11 min-w-0 flex-1 cursor-pointer rounded-full px-2 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-200 motion-reduce:transition-none ${
-                active ? "text-on-accent delay-150" : "text-neutral-400"
-              }`}
+              className={`relative min-h-11 min-w-0 flex-1 cursor-pointer rounded-full px-2 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 motion-reduce:transition-none text-neutral-400 data-[under=true]:text-on-accent`}
             >
               {x.label}
             </button>

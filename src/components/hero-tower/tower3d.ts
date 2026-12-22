@@ -81,13 +81,19 @@ export interface TowerHandle {
 // Motion constants (the numbers to tweak when tuning the feel)
 // ---------------------------------------------------------------------------------------------
 
-/** One full turn of the tower every 50 seconds. */
-const TURN_SECONDS = 50;
-const BASE_SPEED = (Math.PI * 2) / TURN_SECONDS;
+/**
+ * Every disc turns on its own, like the gears of a train: neighbours go opposite ways, and the speed grows in
+ * order from the lowest disc (slowest) to the highest (fastest). Radians per second.
+ */
+const DISC_SPEED_MIN = 0.3;
+const DISC_SPEED_MAX = 1.2;
+const discSpeed = (i: number): number => DISC_SPEED_MIN + (DISC_SPEED_MAX - DISC_SPEED_MIN) * (i / (DISC_COUNT - 1));
+/** Direction of disc `i`: the same way it spins while it falls in (the entrance twist below slows down into it). */
+const discDirection = (i: number): number => (i % 2 === 0 ? -1 : 1);
 
 // Entrance (runs from the first frame): the column grows from the base to the top and, as its tip reaches the
-// height of a disc, that disc drops onto it, spinning, and meshes into place, the lowest first. Meanwhile the
-// whole tower comes in turning fast and slows down onto its calm pace.
+// height of a disc, that disc drops onto it, spinning, and meshes into place, the lowest first. The spin it falls
+// with slows down into its own steady turn.
 /** Seconds the column takes to grow from the base to the top. */
 const COLUMN_SECONDS = 1.7;
 /** A disc is released when the tip of the column is this far (tower units) below the disc's final height. */
@@ -96,10 +102,9 @@ const RELEASE_LEAD = 0.4;
 const DROP_HEIGHT = 1.1;
 const FALL_SECONDS = 0.95;
 const FADE_SECONDS = 0.3;
-/** Each disc spins this much (rad) while falling and lands facing straight; neighbours turn opposite ways, like gears. */
+/** Extra angle (rad) a disc spins while falling: it is the headstart that eases to 0 as the disc lands. */
 const DISC_TWIST = Math.PI * 0.6;
-/** The whole tower: half a turn ahead of its calm angle at the start, easing onto it. */
-const INTRO_ANGLE = Math.PI;
+/** The entrance lasts at least this long (s); hover and taps come alive after it. */
 const INTRO_SECONDS = 2.8;
 /** How quickly an opening opens / closes (1/s). The result is also run through a smoothstep. */
 const OPEN_RATE = 6;
@@ -566,7 +571,8 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
   let hovered = -1;
   let labelGap = -1;
   let clock = 0;
-  let spin = 0; // the calm rotation, accumulated
+  const spinAngle = new Float32Array(DISC_COUNT); // each disc's steady turn, accumulated (rad)
+  const introTwist = new Float32Array(DISC_COUNT); // the extra angle of the fall, easing to 0
   let introDone = false;
   const releasedAt = new Float32Array(DISC_COUNT).fill(-1); // `clock` when each disc was released (-1 = not yet)
   let touchOpen = false; // the open opening was chosen by a tap, so the pointer logic leaves it alone
@@ -607,7 +613,6 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
     const columnTop = -TOWER_HEIGHT / 2 + TOWER_HEIGHT * easeInOutSine(clamp01(clock / COLUMN_SECONDS));
     uniforms.uColumnTop.value = columnTop;
     const drop = uniforms.uDrop.value as Float32Array;
-    const twist = uniforms.uTwist.value as Float32Array;
     const appear = uniforms.uAppear.value as Float32Array;
     appear[DISC_COUNT] = clamp01(clock / FADE_SECONDS); // the column
     let settled = columnTop >= TOWER_HEIGHT / 2;
@@ -622,14 +627,14 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
       const age = clock - releasedAt[i];
       const u = clamp01(age / FALL_SECONDS);
       drop[i] = DROP_HEIGHT * (1 - easeOutBack(u));
-      twist[i] = (i % 2 === 0 ? 1 : -1) * DISC_TWIST * (1 - easeOutCubic(u));
+      introTwist[i] = -discDirection(i) * DISC_TWIST * (1 - easeOutCubic(u));
       appear[i] = smoothstep(clamp01(age / FADE_SECONDS));
       if (u < 1) settled = false;
     }
     if (settled && clock >= INTRO_SECONDS) {
       introDone = true;
       drop.fill(0);
-      twist.fill(0);
+      introTwist.fill(0);
       appear.fill(1);
       uniforms.uColumnTop.value = TOWER_HEIGHT; // past the top: no cut
     }
@@ -648,10 +653,12 @@ export async function mountTower(opts: TowerOptions): Promise<TowerHandle> {
       if (Math.abs(target - open[k]) < 0.0005) open[k] = target;
     }
 
-    // Constant, calm rotation: neither hovering nor tapping an opening stops it. On top of it, the entrance
-    // angle (eases from -INTRO_ANGLE to 0) makes the tower arrive fast and settle into its pace.
-    spin += BASE_SPEED * dt;
-    tower.rotation.y = spin - INTRO_ANGLE * (1 - clamp01(clock / INTRO_SECONDS)) ** 3;
+    // Constant rotation of every disc at its own speed: neither hovering nor tapping an opening stops it.
+    const twist = uniforms.uTwist.value as Float32Array;
+    for (let i = 0; i < DISC_COUNT; i++) {
+      spinAngle[i] = (spinAngle[i] + discDirection(i) * discSpeed(i) * dt) % (Math.PI * 2);
+      twist[i] = spinAngle[i] + introTwist[i];
+    }
 
     // Discs above an opening move up, discs below it move down, each by half of the extra height.
     const half = ((OPEN_FACTOR - 1) * GAP_HEIGHT) / 2;

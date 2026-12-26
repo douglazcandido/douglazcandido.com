@@ -27,6 +27,9 @@ const firstNameLength = profile.name.indexOf(" ");
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  // The page-opening animation of the tablet's MENU button (the capsules have theirs in PillGroup). It plays once: the
+  // class goes away after it, or the button would play it again when a window is narrowed below lg.
+  const [intro, setIntro] = useState(true);
   const active = useActiveSection(sectionIds);
   const atTop = active === "inicio";
   // The link just clicked: the pill heads straight for it while the page scrolls there, instead of hopping
@@ -38,6 +41,11 @@ export default function Nav() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sections = sectionDefs.map((s) => ({ id: s.id, label: t.nav[s.key] }));
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIntro(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (goingTo === null) return;
@@ -162,7 +170,7 @@ export default function Nav() {
           <div className="ml-auto flex items-center gap-4 sm:gap-6 md:gap-3 lg:contents">
             {/* Home and the sections: one capsule, with a pill that slides under the section in view. */}
             {/* At 1280px and up the page margins differ by 30px (left is wider): the shift puts it in the middle of the screen. */}
-            <PillGroup activeKey={lit} className="max-md:hidden lg:col-start-2 min-[1280px]:-translate-x-[15px]">
+            <PillGroup activeKey={lit} introDelay={120} className="max-md:hidden lg:col-start-2 min-[1280px]:-translate-x-[15px]">
               <a
                 href="#inicio"
                 aria-label={t.nav.home}
@@ -205,7 +213,7 @@ export default function Nav() {
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls="menu-overlay"
-              className="relative text-[13px] font-medium tracking-[0.08em] uppercase before:absolute before:-inset-x-2 before:-inset-y-6 max-md:before:hidden max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center lg:hidden"
+              className={`${intro ? "nav-menu-in " : ""}relative text-[13px] font-medium tracking-[0.08em] uppercase before:absolute before:-inset-x-2 before:-inset-y-6 max-md:before:hidden max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center lg:hidden`}
             >
               {open ? t.nav.close : t.nav.menu}
             </button>

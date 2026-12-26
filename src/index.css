@@ -301,6 +301,51 @@ html.theme-fade *::after {
   animation-delay: var(--d, 0ms);
 }
 
+/* Header capsules (menu and language) on page load: each one, with its items, comes into view in a single soft sweep that
+   enters from the top left and goes down to the right, on a 45 degree diagonal. The sweep is a mask: a linear gradient
+   (135deg) that is opaque behind its front and transparent ahead of it, with a soft edge (--pg-feather) between the
+   two. --pg-p is how far the front has gone, 0 to 1, and is what the animation moves; at 0 the soft edge is entirely
+   before the capsule, at 1 entirely past it (100% is the length of the gradient line, whatever the size of the capsule),
+   so the whole run is spent revealing and the same CSS serves the long menu and the short language selector. The
+   border, the background and the items all appear together as the edge goes by, with no hard cut. The property rests at 1
+   (the end) and the animation only says where it starts, so when it ends nothing changes (and PillGroup drops the class
+   anyway). */
+@property --pg-p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+.pg-intro {
+  --pg-feather: 70px;
+  mask: linear-gradient(
+    135deg,
+    #000 calc(var(--pg-p) * (100% + var(--pg-feather)) - var(--pg-feather)),
+    transparent calc(var(--pg-p) * (100% + var(--pg-feather)))
+  );
+  animation: pg-sweep 1400ms cubic-bezier(0.37, 0, 0.63, 1) var(--pg-start, 0ms) backwards;
+}
+
+@keyframes pg-sweep {
+  from {
+    --pg-p: 0;
+  }
+}
+
+/* Tablet (below lg the section links are replaced by the MENU button): it fades in last, as the language capsule
+   (it starts at 220ms) is being finished. Phones keep their header as it is. */
+@media (min-width: 768px) {
+  .nav-menu-in {
+    animation: pg-fade 700ms ease-out 1100ms backwards;
+  }
+}
+
+@keyframes pg-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Title mask reveal (section headings). */
 .mask-line {
   display: block;
@@ -1174,8 +1219,15 @@ html.theme-fade *::after {
   }
 
   .hero-char,
-  .fade-up {
+  .fade-up,
+  .nav-menu-in {
     animation: none;
+  }
+
+  /* The header capsules are simply there. */
+  .pg-intro {
+    animation: none;
+    mask: none;
   }
 
   .hero-ring,

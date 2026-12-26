@@ -6,7 +6,7 @@ export default function LanguageSwitcher() {
   const { lang, setLang, t } = useI18n();
 
   return (
-    <PillGroup activeKey={lang} role="group" aria-label={t.a11y.language}>
+    <PillGroup activeKey={lang} role="group" aria-label={t.a11y.language} introDelay={220}>
       {LANGS.map((code) => {
         const isActive = lang === code;
         return (

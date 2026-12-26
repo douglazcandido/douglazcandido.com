@@ -937,13 +937,13 @@ html.theme-fade *::after {
      under it, its edges eased like a bell): a slow pulse that leaves the pill for the card, then a pause. */
   mask: linear-gradient(
       90deg,
-      rgb(0 0 0 / 0.55) 33%,
-      rgb(0 0 0 / 0.62) 38%,
-      rgb(0 0 0 / 0.8) 44%,
+      rgb(0 0 0 / 0.4) 33%,
+      rgb(0 0 0 / 0.47) 38%,
+      rgb(0 0 0 / 0.7) 44%,
       #000 50%,
-      rgb(0 0 0 / 0.8) 56%,
-      rgb(0 0 0 / 0.62) 62%,
-      rgb(0 0 0 / 0.55) 67%
+      rgb(0 0 0 / 0.7) 56%,
+      rgb(0 0 0 / 0.47) 62%,
+      rgb(0 0 0 / 0.4) 67%
     )
     0 0 / 300% 100% no-repeat;
   /* Hidden (and gone at once) when the stack has no card at this year... */

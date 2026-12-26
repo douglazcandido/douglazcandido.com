@@ -771,6 +771,10 @@ html.theme-fade *::after {
   /* How much of each older card shows above the one in front of it. */
   --peek: clamp(30px, 3vw, 36px);
   --dk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* One pulse along the dashed links: the run and the pause that follows. */
+  --dk-flow: 3.4s;
+  /* How many dashes fit in each link (the link is 12px long here, 22px from lg up). */
+  --dk-dashes: 4;
   /* The look of a .spot card, but opaque: the cards overlap, so nothing may show through. */
   --dk-bg: color-mix(in srgb, var(--color-surface) 82%, var(--color-bg));
   display: grid;
@@ -782,6 +786,7 @@ html.theme-fade *::after {
   .dk {
     --tl-axis: 96px;
     --peek: 36px;
+    --dk-dashes: 6;
   }
 }
 
@@ -922,30 +927,66 @@ html.theme-fade *::after {
 .dk-handle::after {
   content: "";
   position: absolute;
-  top: calc(50% - 0.5px);
+  top: calc(50% - 1px);
   width: calc(var(--tl-axis) / 2 - 26px);
-  height: 1px;
-  background: color-mix(in srgb, var(--color-accent) 60%, transparent);
-  /* Gone at once when the stack has no card at this year... */
-  transform: scaleX(0);
-  transition: transform 0.2s ease;
+  height: 2px;
+  /* A dashed link, lighter than the solid axis: many short dashes, an exact count of them (--dk-dashes) between the
+     pill and the edge of the card, with half a gap at each end so both ends look the same. */
+  background: linear-gradient(90deg, transparent 19%, var(--color-accent) 19% 81%, transparent 81%) 0 0 / calc(100% / var(--dk-dashes)) 2px repeat-x;
+  /* The dashes glow faintly, and a soft band of light runs through them (the mask, three times as wide as the link, slides
+     under it, its edges eased like a bell): a slow pulse that leaves the pill for the card, then a pause. */
+  mask: linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.55) 33%,
+      rgb(0 0 0 / 0.62) 38%,
+      rgb(0 0 0 / 0.8) 44%,
+      #000 50%,
+      rgb(0 0 0 / 0.8) 56%,
+      rgb(0 0 0 / 0.62) 62%,
+      rgb(0 0 0 / 0.55) 67%
+    )
+    0 0 / 300% 100% no-repeat;
+  /* Hidden (and gone at once) when the stack has no card at this year... */
+  transition: clip-path 0.2s ease;
 }
 
 .dk-handle::before {
   left: 0;
-  transform-origin: right;
+  clip-path: inset(0 0 0 100%);
+  animation: dk-flow-left var(--dk-flow) cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .dk-handle::after {
   right: 0;
-  transform-origin: left;
+  clip-path: inset(0 100% 0 0);
+  animation: dk-flow-right var(--dk-flow) cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* ...and drawn from the pill to the card once the handle has arrived. */
+@keyframes dk-flow-left {
+  0% {
+    mask-position: 0 0;
+  }
+  75%,
+  100% {
+    mask-position: 100% 0;
+  }
+}
+
+@keyframes dk-flow-right {
+  0% {
+    mask-position: 100% 0;
+  }
+  75%,
+  100% {
+    mask-position: 0 0;
+  }
+}
+
+/* ...and revealed from the pill to the card once the handle has arrived. */
 .dk-handle[data-left="true"]::before,
 .dk-handle[data-right="true"]::after {
-  transform: scaleX(1);
-  transition: transform 0.4s var(--dk-ease) 0.3s;
+  clip-path: inset(0);
+  transition: clip-path 0.4s var(--dk-ease) 0.3s;
 }
 
 .dk-pill {
@@ -1111,6 +1152,13 @@ html.theme-fade *::after {
   .dk-handle[data-left="true"]::before,
   .dk-handle[data-right="true"]::after {
     transition: none;
+  }
+
+  /* No pulse: the dashes are simply there. */
+  .dk-handle::before,
+  .dk-handle::after {
+    animation: none;
+    mask: none;
   }
 
   /* The axis line is simply there, and no bolt for people who asked for less motion. */

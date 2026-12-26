@@ -812,6 +812,9 @@ html.theme-fade *::after {
   grid-row: 2;
   display: grid;
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  /* It spans the front card of the stacks, not the room above it for the older cards: whatever the year, the handle is
+     at a height where there is a card to branch to. */
+  margin-top: calc(var(--peek) * var(--n));
   /* A drag along the axis scrubs the years instead of scrolling the page. */
   touch-action: none;
   user-select: none;
@@ -923,14 +926,26 @@ html.theme-fade *::after {
   width: calc(var(--tl-axis) / 2 - 26px);
   height: 1px;
   background: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  /* Gone at once when the stack has no card at this year... */
+  transform: scaleX(0);
+  transition: transform 0.2s ease;
 }
 
 .dk-handle::before {
   left: 0;
+  transform-origin: right;
 }
 
 .dk-handle::after {
   right: 0;
+  transform-origin: left;
+}
+
+/* ...and drawn from the pill to the card once the handle has arrived. */
+.dk-handle[data-left="true"]::before,
+.dk-handle[data-right="true"]::after {
+  transform: scaleX(1);
+  transition: transform 0.4s var(--dk-ease) 0.3s;
 }
 
 .dk-pill {
@@ -1075,18 +1090,6 @@ html.theme-fade *::after {
   color: var(--color-neutral-500);
 }
 
-/* A stack with no card yet at the chosen year (before the first job): an empty outline where it will arrive. */
-.dk-ghost {
-  border: 1px dashed color-mix(in srgb, var(--color-text) 18%, transparent);
-  border-radius: 14px;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-.dk-ghost[data-on="true"] {
-  opacity: 1;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1103,7 +1106,10 @@ html.theme-fade *::after {
   .dk-card,
   .dk-body,
   .dk-peek,
-  .dk-ghost {
+  .dk-handle::before,
+  .dk-handle::after,
+  .dk-handle[data-left="true"]::before,
+  .dk-handle[data-right="true"]::after {
     transition: none;
   }
 

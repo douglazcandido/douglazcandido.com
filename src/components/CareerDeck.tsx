@@ -36,6 +36,12 @@ function textOf(entry: TimelineEntry, c: Dict["career"]) {
 
 const byTrack = (track: Track) => timeline.filter((e) => e.track === track);
 
+/** Has the track got a card at that year (is it in the stack at all)? */
+const hasCard = (track: Track, year: number) => byTrack(track).some((e) => e.startYear <= year);
+
+/** Older cards that can peek out above the front one, the same for both stacks: it sets the room reserved for them. */
+const PEEKING = Math.min(Math.max(byTrack("professional").length, byTrack("academic").length) - 1, MAX_DEPTH);
+
 /**
  * Career on tablets and desktops: two stacks of cards, professional on the left and academic on the right, and between
  * them a scrubber over the years (the central axis). The chosen year decides which card of each stack is in front;
@@ -61,7 +67,7 @@ export default function CareerDeck() {
     .join(", ");
 
   return (
-    <div ref={ref} className={`dk ${isInView ? "pipe-visible" : ""}`}>
+    <div ref={ref} className={`dk ${isInView ? "pipe-visible" : ""}`} style={{ "--n": PEEKING } as CSSProperties}>
       <span aria-hidden="true" className="dk-cap col-start-1 text-right">
         {t.career.professionalLabel}
       </span>
@@ -73,7 +79,7 @@ export default function CareerDeck() {
         <Deck track="professional" year={year} onPick={setYear} />
       </Reveal>
 
-      <Axis year={year} onPick={setYear} />
+      <Axis year={year} onPick={setYear} left={hasCard("professional", year)} right={hasCard("academic", year)} />
 
       <Reveal eager delay={120} className="dk-col-ac">
         <Deck track="academic" year={year} onPick={setYear} />
@@ -91,13 +97,9 @@ function Deck({ track, year, onPick }: { track: Track; year: number; onPick: (ye
   const { t } = useI18n();
   const entries = byTrack(track);
   const compact = track === "academic";
-  const started = entries.some((e) => e.startYear <= year);
 
   return (
-    <ul className="dk-stack" style={{ "--n": Math.min(entries.length - 1, MAX_DEPTH) } as CSSProperties}>
-      {/* Before the first card of the track: an empty outline where it will arrive. */}
-      <li aria-hidden="true" className="dk-ghost" data-on={!started} />
-
+    <ul className="dk-stack">
       {entries.map((entry, i) => {
         const { state, depth } = placeOf(entries, i, year);
         const text = textOf(entry, t.career);
@@ -157,7 +159,7 @@ function Deck({ track, year, onPick }: { track: Track; year: number; onPick: (ye
  * years past like an odometer). A radio group for keyboards and screen readers; pressing or dragging on the axis
  * picks the year under the pointer.
  */
-function Axis({ year, onPick }: { year: number; onPick: (year: number) => void }) {
+function Axis({ year, onPick, left, right }: { year: number; onPick: (year: number) => void; left: boolean; right: boolean }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -221,7 +223,8 @@ function Axis({ year, onPick }: { year: number; onPick: (year: number) => void }
         </button>
       ))}
 
-      <span aria-hidden="true" className="dk-handle" style={{ "--i": index } as CSSProperties}>
+      {/* The branches of the handle (data-left / data-right) only reach for a stack that has a card at this year. */}
+      <span aria-hidden="true" className="dk-handle" data-left={left} data-right={right} style={{ "--i": index } as CSSProperties}>
         <span className="dk-pill">
           <span className="dk-roll">
             {years.map((y) => (

@@ -6,7 +6,7 @@ export default function LanguageSwitcher() {
   const { lang, setLang, t } = useI18n();
 
   return (
-    <PillGroup activeKey={lang} role="group" aria-label={t.a11y.language}>
+    <PillGroup activeKey={lang} role="group" aria-label={t.a11y.language} introDelay={220}>
       {LANGS.map((code) => {
         const isActive = lang === code;
         return (
@@ -19,7 +19,7 @@ export default function LanguageSwitcher() {
             aria-pressed={isActive}
             data-pill-active={isActive}
             onClick={() => setLang(code)}
-            className={`relative inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-3 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 motion-reduce:transition-none text-neutral-400 hover:bg-accent/10 hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:bg-transparent data-[under=true]:hover:text-on-accent`}
+            className={`relative inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-3 text-[13px] leading-none font-medium tracking-[0.01em] transition-colors duration-300 motion-reduce:transition-none text-neutral-400 pill-hover hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:text-on-accent`}
           >
             {LANG_META[code].label}
           </button>

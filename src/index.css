@@ -301,6 +301,87 @@ html.theme-fade *::after {
   animation-delay: var(--d, 0ms);
 }
 
+/* Header capsules (menu and language) on page load: each one, with its items, comes into view in a single soft sweep that
+   enters from the top left and goes down to the right, on a 45 degree diagonal. The sweep is a mask: a linear gradient
+   (135deg) that is opaque behind its front and transparent ahead of it, with a soft edge (--pg-feather) between the
+   two. --pg-p is how far the front has gone, 0 to 1, and is what the animation moves; at 0 the soft edge is entirely
+   before the capsule, at 1 entirely past it (100% is the length of the gradient line, whatever the size of the capsule),
+   so the whole run is spent revealing and the same CSS serves the long menu and the short language selector. The
+   border, the background and the items all appear together as the edge goes by, with no hard cut. The property rests at 1
+   (the end) and the animation only says where it starts, so when it ends nothing changes (and PillGroup drops the class
+   anyway). */
+@property --pg-p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+.pg-intro {
+  --pg-feather: 70px;
+  mask: linear-gradient(
+    135deg,
+    #000 calc(var(--pg-p) * (100% + var(--pg-feather)) - var(--pg-feather)),
+    transparent calc(var(--pg-p) * (100% + var(--pg-feather)))
+  );
+  animation: pg-sweep 1400ms cubic-bezier(0.37, 0, 0.63, 1) var(--pg-start, 0ms) backwards;
+}
+
+@keyframes pg-sweep {
+  from {
+    --pg-p: 0;
+  }
+}
+
+/* Tablet (below lg the section links are replaced by the MENU button): it fades in last, as the language capsule
+   (it starts at 220ms) is being finished. Phones keep their header as it is. */
+@media (min-width: 768px) {
+  .nav-menu-in {
+    animation: pg-fade 700ms ease-out 1100ms backwards;
+  }
+}
+
+@keyframes pg-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Hover highlight of the items of the header capsules (menu and language). It is a layer of its own behind the label, not
+   a background color on the item, so it can do more than switch: it fades in and swells a little (from 0.88 to full size)
+   as the cursor arrives, and fades out slowly once it has left, so moving along the menu leaves a soft trail from one
+   item to the next instead of a light going on and off. The lit item has the accent pill under it and takes none (the
+   fade-out is the same one, so a click on a hovered item does not cut it short). */
+.pill-hover {
+  isolation: isolate;
+}
+
+.pill-hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  opacity: 0;
+  transform: scale(0.88);
+  /* Out: it lets go gently (it holds for a moment, then glides) over most of a second. */
+  transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1), transform 800ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .pill-hover:hover::before {
+    opacity: 1;
+    transform: scale(1);
+    /* In: it answers at once and settles softly. */
+    transition-duration: 380ms, 560ms;
+    transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1), cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pill-hover[data-under="true"]:hover::before {
+    opacity: 0;
+  }
+}
+
 /* Title mask reveal (section headings). */
 .mask-line {
   display: block;
@@ -727,35 +808,8 @@ html.theme-fade *::after {
 }
 
 /* ------------------------------------------------------------------ */
-/* Career pipeline: connector line draws, nodes pop in, current node pulses */
+/* Career: the pulse of the current role (cards and phone tabs)             */
 /* ------------------------------------------------------------------ */
-
-.pipe-line {
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform 1.1s cubic-bezier(0.19, 1, 0.22, 1) calc(var(--d, 0ms) + 250ms);
-}
-
-.pipe-node {
-  display: block;
-  transform: scale(0);
-  transition: transform 0.7s cubic-bezier(0.19, 1, 0.22, 1) var(--d, 0ms);
-}
-
-.pipe-visible .pipe-line {
-  transform: scale(1);
-}
-
-.pipe-visible .pipe-node {
-  transform: scale(1);
-}
-
-@media (min-width: 768px) {
-  .pipe-line {
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-}
 
 .pipe-pulse {
   animation: pipe-pulse 2s ease-out infinite;
@@ -773,14 +827,13 @@ html.theme-fade *::after {
 }
 
 /* ------------------------------------------------------------------ */
-/* Career timeline: a central axis with year markers; professional cards */
-/* on the left, academic on the right. One row per year, cards aligned   */
-/* to the year they start in and only as tall as their content.          */
+/* Career deck (tablet and desktop): one stack of cards per track      */
+/* (professional on the left, academic on the right) and, between them, */
+/* a year scrubber on the central axis. The card of the chosen year is  */
+/* in front of its stack; the older ones peek out above it, behind.     */
 /* ------------------------------------------------------------------ */
 
 :root {
-  /* Width of the middle column that holds the axis and the year markers. */
-  --tl-axis: 96px;
   /* Lightning bolt that runs down the axis: length of the streak, duration and easing. */
   --bolt-len: 120px;
   --bolt-time: 5s;
@@ -793,21 +846,73 @@ html.theme-fade *::after {
   --bolt-core: var(--color-accent);
 }
 
-.tl {
-  --yr: clamp(104px, 9vw, 132px); /* minimum height of one year row */
-  position: relative;
+.dk {
+  /* Width of the middle column that holds the axis and the year pills. */
+  --tl-axis: 76px;
+  /* How much of each older card shows above the one in front of it. */
+  --peek: clamp(30px, 3vw, 36px);
+  --dk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* One pulse along the dashed links: the run and the pause that follows. */
+  --dk-flow: 3.4s;
+  /* How many dashes fit in each link (the link is 12px long here, 22px from lg up). */
+  --dk-dashes: 4;
+  /* The look of a .spot card, but opaque: the cards overlap, so nothing may show through. */
+  --dk-bg: color-mix(in srgb, var(--color-surface) 82%, var(--color-bg));
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 18px;
+  grid-template-columns: minmax(0, 1fr) var(--tl-axis) minmax(0, 1fr);
+  grid-template-rows: auto auto;
 }
 
-/* Mobile: single column, axis on the left. */
-.tl::before {
+@media (min-width: 1024px) {
+  .dk {
+    --tl-axis: 96px;
+    --peek: 36px;
+    --dk-dashes: 6;
+  }
+}
+
+.dk-cap {
+  grid-row: 1;
+  margin-bottom: 14px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-neutral-500);
+}
+
+.dk-col-pro {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.dk-col-ac {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+/* ---- The axis: the year scrubber ---- */
+
+.dk-axis {
+  position: relative;
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  /* It spans the front card of the stacks, not the room above it for the older cards: whatever the year, the handle is
+     at a height where there is a card to branch to. */
+  margin-top: calc(var(--peek) * var(--n));
+  /* A drag along the axis scrubs the years instead of scrolling the page. */
+  touch-action: none;
+  user-select: none;
+}
+
+/* The line, from the first year to the last one: drawn from the top when the section comes into view. */
+.dk-axis::before {
   content: "";
   position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 3.5px;
+  top: calc(100% / var(--rows) / 2);
+  bottom: calc(100% / var(--rows) / 2);
+  left: calc(50% - 1px);
   width: 2px;
   background: color-mix(in srgb, var(--color-accent) 60%, transparent);
   transform: scaleY(0);
@@ -816,20 +921,19 @@ html.theme-fade *::after {
   transition: transform var(--bolt-time) var(--bolt-ease);
 }
 
-.tl.pipe-visible::before {
+.pipe-visible .dk-axis::before {
   transform: scaleY(1);
 }
 
-/* Lightning bolt: when the timeline comes into view, a bright streak runs down the axis from the
-   first year to the last one, leading the line as it is drawn, and fades out where the current
-   node (pulsing) sits. It shares the axis geometry with ::before (see the md breakpoint below). */
-.tl::after {
+/* Lightning bolt: when the deck comes into view, a bright streak runs down the axis from the first
+   year to the last one, leading the line as it is drawn. */
+.dk-axis::after {
   content: "";
   position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 4px;
-  width: 1px;
+  top: calc(100% / var(--rows) / 2);
+  bottom: calc(100% / var(--rows) / 2);
+  left: calc(50% - 1px);
+  width: 2px;
   z-index: 1;
   pointer-events: none;
   opacity: 0;
@@ -840,7 +944,7 @@ html.theme-fade *::after {
   filter: drop-shadow(0 0 3px var(--color-accent)) drop-shadow(0 0 8px color-mix(in srgb, var(--color-accent) 55%, transparent));
 }
 
-.tl.pipe-visible::after {
+.pipe-visible .dk-axis::after {
   animation: bolt var(--bolt-time) var(--bolt-ease) both;
 }
 
@@ -859,121 +963,253 @@ html.theme-fade *::after {
   }
 }
 
-.tl-year,
-.tl-tick {
-  display: none;
-}
-
-.tl-card {
+/* One pill per year, same look as the stack tags on the projects. */
+.dk-year {
   position: relative;
-  padding-left: 32px;
+  z-index: 2;
+  place-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 22px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+  color: var(--color-accent);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.3s;
 }
 
-.tl-dot {
+.dk-year:hover {
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-bg));
+}
+
+/* The handle: one row tall, it slides down the axis to the chosen year (a row is 1/N of the axis). It carries two
+   short branches towards the stacks and, inside its pill, the years rolling past like an odometer. */
+.dk-handle {
   position: absolute;
-  top: 6px;
+  top: 0;
+  right: 0;
   left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(100% / var(--rows));
+  pointer-events: none;
+  transform: translateY(calc(var(--i) * 100%));
+  transition: transform 0.8s var(--dk-ease);
 }
 
-@media (min-width: 768px) {
-  .tl {
-    grid-template-columns: minmax(0, 1fr) var(--tl-axis) minmax(0, 1fr);
-    grid-template-rows: repeat(6, minmax(var(--yr), auto)) auto;
-    row-gap: 0;
-  }
+.dk-handle::before,
+.dk-handle::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  width: calc(var(--tl-axis) / 2 - 26px);
+  height: 2px;
+  /* A dashed link, lighter than the solid axis: many short dashes, an exact count of them (--dk-dashes) between the
+     pill and the edge of the card, with half a gap at each end so both ends look the same. */
+  background: linear-gradient(90deg, transparent 19%, var(--color-accent) 19% 81%, transparent 81%) 0 0 / calc(100% / var(--dk-dashes)) 2px repeat-x;
+  /* The dashes glow faintly, and a soft band of light runs through them (the mask, three times as wide as the link, slides
+     under it, its edges eased like a bell): a slow pulse that leaves the pill for the card, then a pause. */
+  mask: linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.4) 33%,
+      rgb(0 0 0 / 0.47) 38%,
+      rgb(0 0 0 / 0.7) 44%,
+      #000 50%,
+      rgb(0 0 0 / 0.7) 56%,
+      rgb(0 0 0 / 0.47) 62%,
+      rgb(0 0 0 / 0.4) 67%
+    )
+    0 0 / 300% 100% no-repeat;
+  /* Hidden (and gone at once) when the stack has no card at this year... */
+  transition: clip-path 0.2s ease;
+}
 
-  /* The axis runs from the first year marker to the last one (the top of the last row). */
-  .tl::before,
-  .tl::after {
-    position: static;
-    grid-column: 2;
-    grid-row: 1 / 7;
-    justify-self: center;
-    align-self: stretch;
-    margin: 11px 0 -11px;
-  }
+.dk-handle::before {
+  left: 0;
+  clip-path: inset(0 0 0 100%);
+  animation: dk-flow-left var(--dk-flow) cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
 
-  /* Static grid items no longer take top/bottom/left: the streak keeps its own width. */
-  .tl::after {
-    width: 2px;
-  }
+.dk-handle::after {
+  right: 0;
+  clip-path: inset(0 100% 0 0);
+  animation: dk-flow-right var(--dk-flow) cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
 
-  .tl-year {
-    display: flex;
-    grid-column: 2;
-    grid-row: var(--r);
-    align-self: start;
-    justify-self: center;
-    z-index: 2;
-    align-items: center;
-    justify-content: center;
-    width: 52px;
-    height: 22px;
-    /* Same look as the stack tags on the projects. */
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
-    font-size: 10.5px;
-    letter-spacing: 0.12em;
-    font-variant-numeric: tabular-nums;
+@keyframes dk-flow-left {
+  0% {
+    mask-position: 0 0;
   }
+  75%,
+  100% {
+    mask-position: 100% 0;
+  }
+}
 
-  .tl-card {
-    grid-row: var(--r) / span var(--s);
-    align-self: start;
-    padding-left: 0;
-    /* Counts towards the row height, so two cards of one column never touch. */
-    padding-bottom: clamp(14px, 1.6vw, 22px);
+@keyframes dk-flow-right {
+  0% {
+    mask-position: 100% 0;
   }
+  75%,
+  100% {
+    mask-position: 0 0;
+  }
+}
 
-  .tl-left {
-    grid-column: 1;
-  }
+/* ...and revealed from the pill to the card once the handle has arrived. */
+.dk-handle[data-left="true"]::before,
+.dk-handle[data-right="true"]::after {
+  clip-path: inset(0);
+  transition: clip-path 0.4s var(--dk-ease) 0.3s;
+}
 
-  .tl-right {
-    grid-column: 3;
-  }
+.dk-pill {
+  position: relative;
+  width: 52px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
 
-  /* A short branch from the axis to the card, ending in a node on the card's edge. */
-  .tl-tick {
-    display: block;
-    position: absolute;
-    top: 11px;
-    width: calc(var(--tl-axis) / 2 - 13px);
-    height: 1px;
-    background: color-mix(in srgb, var(--color-accent) 60%, transparent);
-    transform: scaleX(0);
-    transition: transform 0.9s cubic-bezier(0.19, 1, 0.22, 1) calc(var(--d, 0ms) + 250ms);
-  }
+.dk-roll {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--i) * -22px));
+  transition: transform 0.8s var(--dk-ease);
+}
 
-  .tl.pipe-visible .tl-tick {
-    transform: scaleX(1);
-  }
+.dk-roll > span {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+}
 
-  .tl-left .tl-tick {
-    left: calc(100% + 13px);
-    transform-origin: left;
-  }
+/* ---- The stacks ---- */
 
-  .tl-right .tl-tick {
-    right: calc(100% + 13px);
-    transform-origin: right;
-  }
+.dk-stack {
+  display: grid;
+  margin: 0;
+  list-style: none;
+  /* Room above for the older cards that peek out; the same in every year, so nothing jumps. */
+  padding: calc(var(--peek) * var(--n)) 0 0;
+  isolation: isolate;
+  /* Both stacks are as tall as the taller one, so their cards end together at the foot of the axis. */
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
 
-  .tl-dot {
-    top: 6.5px;
-  }
+/* Every card sits in the same cell: the stack is as tall as its tallest card, and the others stretch to it. */
+.dk-stack > li {
+  grid-area: 1 / 1;
+}
 
-  /* The node sits beside the card, outside its edge, so the card never covers it. */
-  .tl-left .tl-dot {
-    left: 100%;
-    margin-left: 4px;
-  }
+.dk-card {
+  position: relative;
+  z-index: var(--z);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--dk-bg);
+  box-shadow:
+    0 -2px 10px -4px color-mix(in srgb, var(--color-text) 22%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
+  transform-origin: 50% 0;
+  transition:
+    transform 0.75s var(--dk-ease),
+    opacity 0.5s ease;
+}
 
-  .tl-right .tl-dot {
-    right: 100%;
-    left: auto;
-    margin-right: 4px;
-  }
+/* Older cards: shifted up by one peek per step and a little narrower, like cards fanned out behind. */
+.dk-card[data-state="back"] {
+  transform: translateY(calc(var(--peek) * var(--d) * -1)) scale(calc(1 - var(--d) * 0.045));
+}
+
+/* Cards of a later year than the chosen one: out of the stack. */
+.dk-card[data-state="gone"] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(18px) scale(1.015);
+}
+
+/* The text of a card: it fades out fast when the card leaves the front and in a little late when it arrives, so the two
+   cards of a change never show their text on top of each other. */
+.dk-body {
+  transition: opacity 0.35s ease 0.12s;
+}
+
+.dk-card:not([data-state="front"]) .dk-body {
+  opacity: 0;
+  transition-duration: 0.18s;
+  transition-delay: 0s;
+}
+
+/* What an older card shows of itself: a one-line tab (title and period), also its button. */
+.dk-peek {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--peek);
+  padding: 0 clamp(14px, 1.4vw, 20px);
+  border-radius: 14px 14px 0 0;
+  background: color-mix(in srgb, var(--color-text) 4%, var(--dk-bg));
+  color: var(--color-neutral-400);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.4s ease,
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.dk-card[data-state="back"] .dk-peek {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.dk-peek:hover {
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--dk-bg));
+  color: var(--color-text);
+}
+
+.dk-peek-title {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dk-peek-period {
+  flex: none;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-neutral-500);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -986,24 +1222,54 @@ html.theme-fade *::after {
     animation: none;
   }
 
-  .pipe-line,
-  .pipe-node,
-  .tl::before,
-  .tl-tick {
+  /* The deck: cards and handle change place at once. */
+  .dk-handle,
+  .dk-roll,
+  .dk-card,
+  .dk-body,
+  .dk-peek,
+  .dk-handle::before,
+  .dk-handle::after,
+  .dk-handle[data-left="true"]::before,
+  .dk-handle[data-right="true"]::after {
+    transition: none;
+  }
+
+  /* No pulse: the dashes are simply there. */
+  .dk-handle::before,
+  .dk-handle::after {
+    animation: none;
+    mask: none;
+  }
+
+  /* The axis line is simply there, and no bolt for people who asked for less motion. */
+  .dk-axis::before {
     transform: none;
     transition: none;
   }
 
-  /* No bolt for people who asked for less motion: the line is simply there. */
-  .tl::after,
-  .tl.pipe-visible::after {
+  .dk-axis::after,
+  .pipe-visible .dk-axis::after {
     display: none;
     animation: none;
   }
 
   .hero-char,
-  .fade-up {
+  .fade-up,
+  .nav-menu-in {
     animation: none;
+  }
+
+  /* The hover highlight simply switches on and off. */
+  .pill-hover::before {
+    transition: none;
+    transform: none;
+  }
+
+  /* The header capsules are simply there. */
+  .pg-intro {
+    animation: none;
+    mask: none;
   }
 
   .hero-ring,

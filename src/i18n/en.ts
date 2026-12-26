@@ -83,6 +83,8 @@ export const en: Dict = {
     seeMore: "See more",
     seeLess: "See less",
     tabsLabel: "Career sections",
+    timelineLabel: "Timeline year",
+    jumpTo: "Show",
     academic: [
       {
         period: "2020 - 2021",

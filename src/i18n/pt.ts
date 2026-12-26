@@ -85,6 +85,8 @@ export const pt = {
     seeMore: "Ver mais",
     seeLess: "Ver menos",
     tabsLabel: "Seções da carreira",
+    timelineLabel: "Ano da linha do tempo",
+    jumpTo: "Ver",
     academic: [
       {
         period: "2020 - 2021",

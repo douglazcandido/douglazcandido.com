@@ -83,6 +83,8 @@ export const es: Dict = {
     seeMore: "Ver más",
     seeLess: "Ver menos",
     tabsLabel: "Secciones de la carrera",
+    timelineLabel: "Año de la línea de tiempo",
+    jumpTo: "Ver",
     academic: [
       {
         period: "2020 - 2021",

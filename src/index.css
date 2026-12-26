@@ -346,6 +346,42 @@ html.theme-fade *::after {
   }
 }
 
+/* Hover highlight of the items of the header capsules (menu and language). It is a layer of its own behind the label, not
+   a background color on the item, so it can do more than switch: it fades in and swells a little (from 0.88 to full size)
+   as the cursor arrives, and fades out slowly once it has left, so moving along the menu leaves a soft trail from one
+   item to the next instead of a light going on and off. The lit item has the accent pill under it and takes none (the
+   fade-out is the same one, so a click on a hovered item does not cut it short). */
+.pill-hover {
+  isolation: isolate;
+}
+
+.pill-hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  opacity: 0;
+  transform: scale(0.88);
+  /* Out: it lets go gently (it holds for a moment, then glides) over most of a second. */
+  transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1), transform 800ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .pill-hover:hover::before {
+    opacity: 1;
+    transform: scale(1);
+    /* In: it answers at once and settles softly. */
+    transition-duration: 380ms, 560ms;
+    transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1), cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pill-hover[data-under="true"]:hover::before {
+    opacity: 0;
+  }
+}
+
 /* Title mask reveal (section headings). */
 .mask-line {
   display: block;
@@ -1222,6 +1258,12 @@ html.theme-fade *::after {
   .fade-up,
   .nav-menu-in {
     animation: none;
+  }
+
+  /* The hover highlight simply switches on and off. */
+  .pill-hover::before {
+    transition: none;
+    transform: none;
   }
 
   /* The header capsules are simply there. */

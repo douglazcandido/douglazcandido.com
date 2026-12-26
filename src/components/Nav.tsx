@@ -178,7 +178,7 @@ export default function Nav() {
                 aria-current={lit === "inicio" ? "true" : undefined}
                 data-pill-active={lit === "inicio"}
                 onClick={() => setGoingTo("inicio")}
-                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none text-neutral-400 hover:bg-accent/10 hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:bg-transparent data-[under=true]:hover:text-on-accent`}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none text-neutral-400 pill-hover hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:text-on-accent`}
               >
                 <HomeIcon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.5} />
               </a>
@@ -192,7 +192,7 @@ export default function Nav() {
                         aria-current={isActive ? "true" : undefined}
                         data-pill-active={isActive}
                         onClick={() => setGoingTo(s.id)}
-                        className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-300 motion-reduce:transition-none text-neutral-400 hover:bg-accent/10 hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:bg-transparent data-[under=true]:hover:text-on-accent`}
+                        className={`relative inline-flex h-9 items-center rounded-full px-4 text-[13px] leading-none font-medium tracking-[0.01em] whitespace-nowrap capitalize transition-colors duration-300 motion-reduce:transition-none text-neutral-400 pill-hover hover:text-neutral-100 data-[under=true]:text-on-accent data-[under=true]:hover:text-on-accent`}
                       >
                         {s.label}
                       </a>
